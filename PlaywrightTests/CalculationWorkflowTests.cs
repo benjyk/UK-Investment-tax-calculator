@@ -54,6 +54,7 @@ public class CalculationWorkflowTests : PlaywrightTestBase
         var treatment = Page.GetByRole(AriaRole.Combobox, new() { Name = "EXAMPLE (GB0000000001)" });
         await Expect(treatment).ToBeVisibleAsync();
         await treatment.SelectOptionAsync("ListedCapitalGain");
+        await GoToCalculatePageAsync();
         await Page.GetByRole(AriaRole.Button, new() { Name = "Start Calculation" }).ClickAsync();
         await Expect(Page.Locator("tr[data-metric='cgt-total'] [data-metric='gain']")).ToContainTextAsync("£50.00");
     }

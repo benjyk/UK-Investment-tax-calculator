@@ -5,6 +5,7 @@ using InvestmentTaxCalculator.Parser;
 using InvestmentTaxCalculator.Parser.InteractiveBrokersXml;
 using InvestmentTaxCalculator.Services;
 
+using System.Globalization;
 using System.Xml.Linq;
 
 using UnitTest.Helper;
@@ -127,6 +128,28 @@ public class IBFlexCorporateActionTest
         Should.Throw<ParseException>(() => IBXmlBondRedemptionParser.ParseXml(xml).ToList()).Message.ShouldContain("Transaction ID");
         last.SetAttributeValue("isin", "");
         Should.Throw<ParseException>(() => IBXmlBondRedemptionParser.ParseXml(xml).ToList()).Message.ShouldContain("Include ISIN");
+    }
+
+    [Fact]
+    public void BondMoneyAndFxRatesUseTheFlexDecimalSeparator()
+    {
+        var original = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
+            var xml = XElement.Parse("""
+                <Trades><Order levelOfDetail="ORDER" assetCategory="BILL" symbol="BILL" description="Test bill" isin="US0000000001"
+                  dateTime="01-Jan-25" buySell="BUY" quantity="10.5" proceeds="-99.50" currency="USD" fxRateToBase="0.75" taxes="0" ibCommission="0" /></Trades>
+                """);
+            var buy = IBXmlStockTradeParser.ParseBondXml(xml).Single();
+            buy.Quantity.ShouldBe(10.5m);
+            buy.GrossProceed.Amount.Amount.ShouldBe(99.50m);
+            buy.GrossProceed.FxRate.ShouldBe(0.75m);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = original;
+        }
     }
 
     [Fact]

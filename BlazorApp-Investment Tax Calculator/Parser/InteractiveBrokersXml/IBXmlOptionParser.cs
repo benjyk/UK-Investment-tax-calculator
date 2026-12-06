@@ -30,7 +30,7 @@ public static class IBXmlOptionTradeParser
             Underlying = element.GetAttribute("underlyingSymbol"),
             StrikePrice = element.BuildMoney("strike", "currency"),
             ExpiryDate = XmlParserHelper.ParseDate(element.GetAttribute("expiry")),
-            Multiplier = decimal.Parse(element.GetAttribute("multiplier")),
+            Multiplier = element.GetDecimal("multiplier"),
             PUTCALL = GetPutCall(element),
             TradeReason = element.GetAttribute("notes") switch
             {

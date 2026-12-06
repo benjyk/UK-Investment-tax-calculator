@@ -32,8 +32,8 @@ public static class IBXmlAttributeGetHelper
 
     public static decimal GetQuantity(this XElement element) => element.GetAttribute("buySell") switch
     {
-        "BUY" => decimal.Parse(element.GetAttribute("quantity")),
-        "SELL" => decimal.Parse(element.GetAttribute("quantity")) * -1,
+        "BUY" => element.GetDecimal("quantity"),
+        "SELL" => -element.GetDecimal("quantity"),
         _ => throw new NotImplementedException(),
     };
 

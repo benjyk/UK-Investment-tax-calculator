@@ -1,7 +1,6 @@
 using InvestmentTaxCalculator.Enumerations;
 using InvestmentTaxCalculator.Model.TaxEvents;
 
-using System.Xml;
 using System.Xml.Linq;
 
 namespace InvestmentTaxCalculator.Parser.InteractiveBrokersXml;
@@ -17,9 +16,9 @@ public static class IBXmlBondRedemptionParser
         {
             // Flex can include closed-lot rows alongside its transaction detail.
             if (row.GetOptionalAttribute("levelOfDetail") is not ("" or "DETAIL")) continue;
-            decimal quantity = XmlConvert.ToDecimal(row.GetAttribute("quantity"));
+            decimal quantity = row.GetDecimal("quantity");
             if (quantity == 0) continue;
-            decimal proceeds = XmlConvert.ToDecimal(row.GetAttribute("proceeds"));
+            decimal proceeds = row.GetDecimal("proceeds");
             if (quantity > 0 || proceeds < 0)
                 throw new ParseException($"Review the signed bond maturity for {row.GetAttribute("symbol")}. Only redemption of a long holding is supported.");
             string isin = row.GetBondIsin();

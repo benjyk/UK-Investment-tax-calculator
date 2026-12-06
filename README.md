@@ -4,8 +4,7 @@ To help report UK tax for dividend and capital gain.
 
 ## What is included
 
-1. Blazor WASM application ready to use.  
-https://alexpung.github.io/UK-Investment-tax-calculator/
+The [upstream web app](https://alexpung.github.io/UK-Investment-tax-calculator/) runs alexpung's release. To use this fork's IBKR changes locally with the .NET 10 SDK, run `dotnet run --project "BlazorApp-Investment Tax Calculator/InvestmentTaxCalculator.csproj"` and open the local URL it prints.
 
 ## What is so special about this project?
 1. It is a web app so no installation required and you don't need to worry about malware.
