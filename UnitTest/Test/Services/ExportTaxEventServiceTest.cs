@@ -81,4 +81,15 @@ public class ExportTaxEventServiceTest
         restored.Trades.Select(t => t.AssetType).ShouldBe([AssetCategoryType.FUND, AssetCategoryType.BOND]);
         restored.Trades[1].BondTaxTreatment.ShouldBe(BondTaxTreatment.Income);
     }
+
+    [Fact]
+    public void AllNativeTradeReasonsCanBeReimported()
+    {
+        TaxEventLists events = new();
+        var reasons = Enum.GetValues<TradeReason>();
+        events.Trades.AddRange(reasons.Select(reason => CreateTrade() with { TradeReason = reason }));
+        var parser = new JsonParseController(new(), new(), new());
+        var restored = parser.ParseFile(new ExportTaxEventService(events, new(), new()).SerialiseTaxEvents());
+        restored.Trades.Select(t => t.TradeReason).ShouldBe(reasons);
+    }
 }

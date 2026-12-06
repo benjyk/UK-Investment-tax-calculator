@@ -63,6 +63,32 @@ public class IBFlexCorporateActionTest
         var events = new IBParseController(new()).ParseFile(xml);
         events.CorporateActions.Count.ShouldBe(1);
         events.BrokerShareLinks.Single().ShouldBe(new ShareIdentityLink("US0000000003", "US0000000004"));
+        Trade buy = new()
+        {
+            AssetName = "ABC", Isin = "US0000000003", Date = new(2024, 7, 1), AcquisitionDisposal = TradeType.ACQUISITION,
+            Quantity = 8, GrossProceed = new(80, "GBP", 1)
+        };
+        Trade sell = buy with { AssetName = "XYZ", Isin = "US0000000004", Date = new(2025, 1, 15),
+            AcquisitionDisposal = TradeType.DISPOSAL, Quantity = 80, GrossProceed = new(104, "GBP", 1) };
+        events.Trades.AddRange([buy, sell]);
+        var registry = new ShareIdentityRegistry();
+        registry.ImportManualLinks(events.BrokerShareLinks);
+        registry.RegisterEvents(events.AllEvents);
+        var disposal = TradeCalculationHelper.CalculateTrades(events.AllEvents, out var pools).Single(t => t.AcquisitionDisposal == TradeType.DISPOSAL);
+        disposal.Gain.Amount.ShouldBe(24m);
+        pools.GetExistingOrInitialise(sell.CanonicalAssetName).Quantity.ShouldBe(0m);
+    }
+
+    [Fact]
+    public void Split_WithIdentifiersOnPairedRows_DoesNotDependOnDescriptionIncludingBothIsins()
+    {
+        var events = new IBParseController(new()).ParseFile("""
+            <FlexStatement>
+              <CorporateAction type="FI" symbol="ABC.OLD" isin="US0000000003" description="ABC SPLIT 10 FOR 1" dateTime="02-Oct-24" actionID="1" />
+              <CorporateAction type="FI" symbol="XYZ" isin="US0000000004" description="XYZ SPLIT 10 FOR 1" dateTime="02-Oct-24" actionID="1" />
+            </FlexStatement>
+            """);
+        events.BrokerShareLinks.Single().ShouldBe(new ShareIdentityLink("US0000000003", "US0000000004"));
     }
 
     [Fact]

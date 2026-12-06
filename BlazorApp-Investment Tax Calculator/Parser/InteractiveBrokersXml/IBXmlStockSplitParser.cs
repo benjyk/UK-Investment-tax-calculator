@@ -41,7 +41,6 @@ public static class IBXmlStockSplitParser
         return new StockSplit
         {
             AssetName = element.GetAttribute("symbol"),
-            Isin = element.GetOptionalAttribute("isin"),
             Date = XmlParserHelper.ParseDate(element.GetAttribute("dateTime")),
             SplitTo = int.Parse(matchResult.Groups[1].Value),
             SplitFrom = int.Parse(matchResult.Groups[2].Value),

@@ -24,8 +24,12 @@ public static partial class IBXmlShareChangeParser
             string type = row.GetOptionalAttribute("type");
             string description = row.GetOptionalAttribute("description");
             Match ids = type == "IC" ? IsinChange().Match(description) : Match.Empty;
-            return (Type: type, Category: row.GetOptionalAttribute("assetCategory"), Description: ids.Success ? ids.Value : description,
-                Account: row.GetOptionalAttribute("accountId"), Date: row.GetOptionalAttribute("dateTime"), Id: row.GetOptionalAttribute("actionID"));
+            string actionId = row.GetOptionalAttribute("actionID");
+            string groupDescription = (type is "FS" or "RS" or "FI") && actionId.Length > 0 ? "" : ids.Success ? ids.Value : description;
+            string account = row.GetOptionalAttribute("accountId");
+            if (account.Length == 0) account = row.Ancestors("FlexStatement").FirstOrDefault()?.GetOptionalAttribute("accountId") ?? "";
+            return (Type: type, Category: row.GetOptionalAttribute("assetCategory"), Description: groupDescription,
+                Account: account, Date: row.GetOptionalAttribute("dateTime"), Id: actionId);
         }))
         {
             var (type, category, description, _, _, _) = group.Key;
@@ -41,19 +45,7 @@ public static partial class IBXmlShareChangeParser
 
             if (type is "FS" or "RS" or "FI")
             {
-                var ids = SplitWithIsins().Match(description);
-                if (category is not ("" or "STK" or "FUND") || !ids.Success) continue;
-                foreach (var row in group)
-                {
-                    string symbol = row.GetAttribute("symbol");
-                    if (symbol.EndsWith(".OLD", StringComparison.OrdinalIgnoreCase) || ids.Groups[2].Value.Trim() != symbol) continue;
-                    string newIsin = ids.Groups[3].Value;
-                    string reported = row.GetOptionalAttribute("isin");
-                    if (reported.Length == 0 || reported == newIsin)
-                        AddLink(result, ids.Groups[1].Value, newIsin);
-                    else
-                        Warn(result, $"Check the ISINs of both holdings for this stock split. {description}");
-                }
+                if (category is "" or "STK" or "FUND") ReadSplitLinks(group, result);
             }
             else if (type == "IC")
             {
@@ -68,6 +60,34 @@ public static partial class IBXmlShareChangeParser
                 Warn(result, $"Check that this takeover and its actual consideration are entered in Corporate Actions. {description}");
             }
         }
+    }
+
+    private static void ReadSplitLinks(IEnumerable<XElement> rows, TaxEventLists result)
+    {
+        var oldRows = rows.Where(r => r.GetAttribute("symbol").EndsWith(".OLD", StringComparison.OrdinalIgnoreCase)).ToList();
+        var newRows = rows.Except(oldRows).ToList();
+        var oldIds = oldRows.Select(r => r.GetOptionalAttribute("isin")).Where(id => id.Length > 0).Distinct().ToList();
+        var newIds = newRows.Select(r => r.GetOptionalAttribute("isin")).Where(id => id.Length > 0).Distinct().ToList();
+        if (oldIds.Count == 1 && newIds.Count == 1)
+        {
+            AddLink(result, oldIds[0], newIds[0]);
+            return;
+        }
+        bool identified = false;
+        foreach (var row in newRows)
+        {
+            var ids = SplitWithIsins().Match(row.GetAttribute("description"));
+            if (!ids.Success || ids.Groups[2].Value.Trim() != row.GetAttribute("symbol")) continue;
+            string reported = row.GetOptionalAttribute("isin");
+            if ((reported.Length == 0 || reported == ids.Groups[3].Value) && (oldIds.Count == 0 || oldIds.Contains(ids.Groups[1].Value)))
+            {
+                AddLink(result, ids.Groups[1].Value, ids.Groups[3].Value);
+                identified = true;
+            }
+            else Warn(result, $"Check the ISINs for this stock split. {row.GetAttribute("description")}");
+        }
+        if (!identified && oldRows.Count > 0 && newRows.Count > 0)
+            Warn(result, $"Check the share identities on both sides of this stock split. {newRows[0].GetAttribute("description")}");
     }
 
     private static bool IsShareExchange(IEnumerable<XElement> rows, string oldIsin, string newIsin)
