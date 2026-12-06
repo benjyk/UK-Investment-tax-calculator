@@ -8,6 +8,31 @@ namespace UnitTest.Test.Parser;
 public class OptionMultiplierValidationTest
 {
     [Fact]
+    public void ExerciseLegsImportedAcrossStatements_AreMatchedTogetherOnRetry()
+    {
+        OptionTrade first = new()
+        {
+            AssetName = "ABC C", Underlying = "ABC", Date = new(2025, 1, 1), ExpiryDate = new(2025, 1, 1),
+            StrikePrice = new(10), PUTCALL = PUTCALL.CALL, Multiplier = 1, Quantity = 1, GrossProceed = new(0, "GBP", 1),
+            AcquisitionDisposal = TradeType.DISPOSAL, TradeReason = TradeReason.OwnerExerciseOption
+        };
+        var second = first with { AssetName = "DEF C", Underlying = "DEF" };
+        Trade delivery = new()
+        {
+            AssetName = "ABC", Date = first.Date, Quantity = 1, GrossProceed = new(10, "GBP", 1),
+            AcquisitionDisposal = TradeType.ACQUISITION, TradeReason = TradeReason.OwnerExerciseOption
+        };
+        TaxEventLists events = new() { OptionTrades = [first, second], Trades = [delivery] };
+        Should.Throw<InvalidOperationException>(() => OptionHelper.CheckOptions(events));
+        first.ExerciseOrExercisedTrade.ShouldBeNull();
+        first.SettlementMethod.ShouldBe(SettlementMethods.UNKNOWN);
+        events.Trades.Add(delivery with { AssetName = "DEF" });
+        OptionHelper.CheckOptions(events);
+        first.ExerciseOrExercisedTrade.ShouldBeSameAs(delivery);
+        second.ExerciseOrExercisedTrade.ShouldBeSameAs(events.Trades[1]);
+    }
+
+    [Fact]
     public void CheckOptions_InconsistentMultipliers_ShouldThrowException()
     {
         // Arrange

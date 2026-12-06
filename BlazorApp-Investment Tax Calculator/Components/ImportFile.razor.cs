@@ -58,15 +58,13 @@ public partial class ImportFile : IDisposable
                     ExecutionState executionState = await CheckDuplicateAndConfirm(events);
                     if (executionState is ExecutionState.SKIP_FILE) continue;
                     bool skipDuplicates = executionState is ExecutionState.SKIP_DUPLICATE;
-                    TaxEventLists candidate = new();
-                    candidate.AddData(taxEventLists);
-                    candidate.AddData(events, skipDuplicates);
-                    OptionHelper.CheckOptions(candidate);
                     taxEventLists.AddData(events, skipDuplicates);
                     ShareIdentityRegistry.ImportManualLinks(events.BrokerShareLinks);
                     accepted = true;
                     foreach (string warning in events.ImportWarnings) toastService.ShowWarning(warning);
                     ShowDividendRegionUnknownWarning(events);
+                    // The delivery or cash settlement can arrive in a later statement in the same import.
+                    OptionHelper.CheckOptions(taxEventLists);
                 }
                 catch (Exception ex)
                 {
