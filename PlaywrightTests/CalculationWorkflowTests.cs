@@ -51,7 +51,9 @@ public class CalculationWorkflowTests : PlaywrightTestBase
         {
             Name = "bond.xml", MimeType = "application/xml", Buffer = System.Text.Encoding.UTF8.GetBytes(xml)
         });
-        var treatment = Page.GetByRole(AriaRole.Combobox, new() { Name = "EXAMPLE (GB0000000001)" });
+        var totalEvents = Page.Locator(".metric-card:has-text('Total Tax Events') .metric-value");
+        await Expect(totalEvents).ToHaveTextAsync("2");
+        var treatment = Page.GetByLabel("EXAMPLE (GB0000000001)", new() { Exact = true });
         await Expect(treatment).ToBeVisibleAsync();
         await treatment.SelectOptionAsync("ListedCapitalGain");
         await GoToCalculatePageAsync();

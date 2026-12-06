@@ -9,16 +9,19 @@
             Report income-taxed gains and unlisted securities separately. Bond coupons and accrued interest use the statement of funds.</p>
         @foreach (var bond in BondTax.GroupBySecurity(Trades))
         {
-            <label class="form-label d-block">
-                @bond.First().AssetName @if (bond.Key != bond.First().AssetName) { <span>(@bond.Key)</span> }
-                <select class="form-select" @bind:get="BondTax.Treatment(bond)" @bind:set="(BondTaxTreatment value) => SetTreatment(bond, value)">
+            string id = $"bond-treatment-{Uri.EscapeDataString(bond.Key)}";
+            string symbol = bond.First().AssetName;
+            string label = symbol == bond.Key ? symbol : $"{symbol} ({bond.Key})";
+            <div class="mb-2">
+                <label class="form-label" for="@id">@label</label>
+                <select id="@id" class="form-select" @bind:get="BondTax.Treatment(bond)" @bind:set="(BondTaxTreatment value) => SetTreatment(bond, value)">
                     <option value="Unreviewed">Choose treatment</option>
                     <option value="ListedCapitalGain">Taxable listed security</option>
                     <option value="Exempt">Exempt from capital gains tax</option>
                     <option value="Income">Taxed as income — report separately</option>
                     <option value="ReportSeparately">Other, including unlisted securities — report separately</option>
                 </select>
-            </label>
+            </div>
         }
     </fieldset>
 }
