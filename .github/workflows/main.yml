@@ -1,8 +1,9 @@
-# Run workflow on every push to the master branch
+# Validate upstream integrations before publishing master.
 on:
   push:
     branches:
       - master
+      - 'integration/**'
   pull_request:
     branches:
       - master
@@ -12,7 +13,6 @@ permissions:
   contents: read
 jobs:
   build-project:
-  # use ubuntu-latest image to run steps on
     runs-on: windows-latest
     steps:
      - uses: actions/checkout@v2
