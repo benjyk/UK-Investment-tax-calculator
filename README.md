@@ -124,7 +124,7 @@ Add each of the sections listed below. Clicking a section opens a pop-up listing
 
 #### Trades — Level of detail: **Orders**
 
-Used for stock, fund (ETF/mutual fund), future and option trades.
+Used for stocks, funds, bonds, futures, options and warrants. For warrants, include the underlying, strike, expiry, multiplier and put/call. When IBKR leaves put/call blank, the importer can read a final C or P in the warrant description.
 
 Required fields: `levelOfDetail`, `assetCategory` (Asset Class), `buySell` (Buy/Sell), `symbol`, `isin`, `description`, `dateTime` (Date/Time), `quantity`, `proceeds`, `taxes`, `ibCommission` (IB Commission), `ibCommissionCurrency` (IB Commission Currency), `currency`, `fxRateToBase` (FX Rate to Base), `notes` (Notes/Codes).
 
@@ -142,9 +142,13 @@ ISIN must be included: the calculator detects the country of the dividend payer 
 
 #### Corporate Actions
 
-Used for forward and reverse stock splits. (Other corporate action types such as takeovers and spinoffs are not imported from the file — enter them manually in the app.)
+The importer reads stock splits, including issue forward splits, and links shares when an issue-change delivery identifies both ISINs. Enter takeovers and spinoffs manually using the terms of the transaction. A merger row prompts you to review its consideration.
 
 Required fields: `type`, `symbol`, `description`, `dateTime` (Date/Time).
+
+Include asset class, ISIN, quantity, account ID, action ID and transaction ID. For bond maturities include proceeds, currency and the FX rate to base. Choose the tax treatment for each imported bond under **Import Data**. The calculator includes taxable listed bonds in the listed securities totals. It leaves exempt principal out of the report. Report income-taxed gains and other securities, including unlisted bonds, separately.
+
+When moving from the February 2026 fork, import the original Flex XML. Keep the old JSON to look up manual entries. That fork used the current fund identifier for bonds and stored symbol changes in a different format.
 
 #### Statement of Funds — Level of detail: **Currency**
 

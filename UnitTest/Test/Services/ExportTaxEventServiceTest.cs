@@ -65,4 +65,19 @@ public class ExportTaxEventServiceTest
         imported.Trades.Count.ShouldBe(1);
         importResidencyRecord.Ranges.ShouldBe(rangesBeforeImport);
     }
+
+    [Fact]
+    public void OldForkBondAndSymbolChangesGiveMigrationMessage_UpstreamFundsAndNewBondsRoundTrip()
+    {
+        JsonParseController parser = new(new(), new(), new());
+        foreach (var json in new[] { """{"Trades":[{"AssetType":4}]}""", """{"CorporateActions":[{"$type":"symbolChange"}]}""" })
+            Should.Throw<InvestmentTaxCalculator.Parser.ParseException>(() => parser.ParseFile(json)).Message.ShouldContain("original IBKR Flex XML");
+
+        TaxEventLists events = new();
+        events.Trades.Add(CreateTrade() with { AssetType = AssetCategoryType.FUND });
+        events.Trades.Add(CreateTrade() with { AssetType = AssetCategoryType.BOND, BondTaxTreatment = BondTaxTreatment.Income });
+        var restored = parser.ParseFile(new ExportTaxEventService(events, new(), new()).SerialiseTaxEvents());
+        restored.Trades.Select(t => t.AssetType).ShouldBe([AssetCategoryType.FUND, AssetCategoryType.BOND]);
+        restored.Trades[1].BondTaxTreatment.ShouldBe(BondTaxTreatment.Income);
+    }
 }

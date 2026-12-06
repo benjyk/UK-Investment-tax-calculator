@@ -17,8 +17,14 @@ public class IBParseController(AssetTypeToLoadSetting assetTypeToLoadSetting) : 
             if (assetTypeToLoadSetting.LoadDividends) result.Dividends.AddRange(IBXmlDividendParser.ParseXml(xml));
             if (assetTypeToLoadSetting.LoadDividends) result.CorporateActions.AddRange(IBXmlDividendParser.ParseReturnOfCapital(xml));
             result.CorporateActions.AddRange(IBXmlStockSplitParser.ParseXml(xml));
+            IBXmlShareChangeParser.ReadActions(xml, assetTypeToLoadSetting, result);
             if (assetTypeToLoadSetting.LoadStocks) result.Trades.AddRange(IBXmlStockTradeParser.ParseXml(xml));
             if (assetTypeToLoadSetting.LoadFunds) result.Trades.AddRange(IBXmlStockTradeParser.ParseFundXml(xml));
+            if (assetTypeToLoadSetting.LoadBonds)
+            {
+                result.Trades.AddRange(IBXmlStockTradeParser.ParseBondXml(xml));
+                result.Trades.AddRange(IBXmlBondRedemptionParser.ParseXml(xml));
+            }
             if (assetTypeToLoadSetting.LoadFutures) result.FutureContractTrades.AddRange(IBXmlFutureTradeParser.ParseXml(xml));
             if (assetTypeToLoadSetting.LoadFx) result.Trades.AddRange(_xmlFxParser.ParseXml(xml));
             if (assetTypeToLoadSetting.LoadOptions) result.OptionTrades.AddRange(IBXmlOptionTradeParser.ParseXml(xml));

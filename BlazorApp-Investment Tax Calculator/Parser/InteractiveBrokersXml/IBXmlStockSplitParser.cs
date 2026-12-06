@@ -9,10 +9,18 @@ public static class IBXmlStockSplitParser
 {
     public static IList<StockSplit> ParseXml(XElement document)
     {
-        // IB uses FS for forward split and RS for reverse split
-        IEnumerable<XElement> filteredElements = document.Descendants("CorporateAction")
-            .Where(row => row.GetAttribute("type") == "FS" || row.GetAttribute("type") == "RS");
-        return filteredElements.Select(StockSplitMaker).Where(s => s != null).ToList()!;
+        List<StockSplit> splits = [];
+        HashSet<(string Symbol, string Event)> seen = [];
+        foreach (var row in document.Descendants("CorporateAction").Where(row => row.GetAttribute("type") is "FS" or "RS" or "FI"))
+        {
+            // Flex can include both the removal of the .OLD line and delivery of the new shares.
+            if (row.GetAttribute("symbol").EndsWith(".OLD", StringComparison.OrdinalIgnoreCase)) continue;
+            if (StockSplitMaker(row) is not { } split) continue;
+            string id = row.GetOptionalAttribute("actionID");
+            if (seen.Add((split.AssetName, id.Length > 0 ? id : split.GetDuplicateSignature())))
+                splits.Add(split);
+        }
+        return splits;
     }
 
     private static StockSplit? StockSplitMaker(XElement element)

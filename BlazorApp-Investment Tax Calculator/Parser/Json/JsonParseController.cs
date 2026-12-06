@@ -13,7 +13,11 @@ public class JsonParseController(AssetTypeToLoadSetting assetTypeToLoadSetting, 
     public TaxEventLists ParseFile(string data)
     {
         TaxEventLists resultFiltered = new();
-        ExportImportData? result = JsonSerializer.Deserialize(data, MyJsonContext.Default.ExportImportData);
+        using JsonDocument document = JsonDocument.Parse(data);
+        JsonElement root = document.RootElement;
+        if (root.ValueKind == JsonValueKind.Object && IsLegacyForkExport(root))
+            throw new ParseException("This older fork used a different bond identifier or symbol-change format. Import your original IBKR Flex XML and re-enter any manual events from the archived session.");
+        ExportImportData? result = root.Deserialize(MyJsonContext.Default.ExportImportData);
         if (result == null) return resultFiltered;
         RemoveShortPositionPrefixFromFutureNames(result.FutureContractTrades);
         if (result.ResidencyStatusRanges is { Count: > 0 })
@@ -27,6 +31,18 @@ public class JsonParseController(AssetTypeToLoadSetting assetTypeToLoadSetting, 
         }
         resultFiltered = assetTypeToLoadSetting.FilterTaxEvent(result);
         return resultFiltered;
+    }
+
+    private static bool IsLegacyForkExport(JsonElement root)
+    {
+        if (root.TryGetProperty("CorporateActions", out var actions) && actions.ValueKind == JsonValueKind.Array &&
+            actions.EnumerateArray().Any(a => a.ValueKind == JsonValueKind.Object && a.TryGetProperty("$type", out var type) &&
+                type.ValueKind == JsonValueKind.String && type.GetString() == "symbolChange")) return true;
+        // Upstream added residency metadata before it assigned 4 to FUND. The older fork used 4 for BOND.
+        return !root.TryGetProperty("ResidencyStatusRanges", out _) && !root.TryGetProperty("ShareIdentityLinks", out _) &&
+            root.TryGetProperty("Trades", out var trades) && trades.ValueKind == JsonValueKind.Array &&
+            trades.EnumerateArray().Any(t => t.ValueKind == JsonValueKind.Object && t.TryGetProperty("AssetType", out var type) &&
+                type.ValueKind == JsonValueKind.Number && type.TryGetInt32(out int value) && value == 4);
     }
 
     /// <summary>

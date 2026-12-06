@@ -36,7 +36,7 @@ public class FileParseController(IEnumerable<ITaxEventFileParser> taxEventFilePa
             var parser = taxEventFileParsers.FirstOrDefault(parser => parser.CheckFileValidity(data, contentType));
             if (parser is not null)
             {
-                taxEvents.AddData(parser.ParseFile(data));
+                return parser.ParseFile(data);
             }
             else if (!IsCsvFile(file.Name, contentType) || !taxEventFileParsers.OfType<IColumnMappableCsvParser>().Any())
             {

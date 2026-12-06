@@ -43,8 +43,15 @@ public class TradeTaxCalculationFactory(ResidencyStatusRecord residencyStatusRec
 
     public List<TradeTaxCalculation> GroupTrade(IEnumerable<Trade> trades)
     {
+        foreach (var bond in BondTax.GroupBySecurity(trades))
+        {
+            var treatment = BondTax.Treatment(bond);
+            if (!Enum.IsDefined(treatment) || treatment == BondTaxTreatment.Unreviewed)
+                throw new InvalidOperationException($"Choose the tax treatment for {bond.Key} under Import Data before calculating.");
+        }
         var groupedTrade = from trade in trades
                            where trade.AssetType is AssetCategoryType.STOCK or AssetCategoryType.FUND
+                               || (trade.AssetType == AssetCategoryType.BOND && trade.BondTaxTreatment == BondTaxTreatment.ListedCapitalGain)
                            group trade by new { trade.CanonicalAssetName, trade.Date.Date, trade.AcquisitionDisposal, trade.AssetType };
         var groupedFxTrade = from trade in trades
                              where trade.AssetType == AssetCategoryType.FX

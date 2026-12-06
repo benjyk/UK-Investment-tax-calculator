@@ -21,6 +21,8 @@ public static class IBXmlStockTradeParser
         return ParseXml(document, "FUND", AssetCategoryType.FUND);
     }
 
+    public static IList<Trade> ParseBondXml(XElement document) => ParseXml(document, "BOND", AssetCategoryType.BOND);
+
     private static IList<Trade> ParseXml(XElement document, string ibAssetCategory, AssetCategoryType assetCategoryType)
     {
         IEnumerable<XElement> filteredElements = document.Descendants("Order").Where(row => row.GetAttribute("levelOfDetail") == "ORDER" &&
@@ -40,7 +42,7 @@ public static class IBXmlStockTradeParser
             Quantity = element.GetQuantity(),
             GrossProceed = element.GetGrossProceed(),
             Expenses = element.BuildExpenses(),
-            TradeReason = element.GetAttribute("notes") switch
+            TradeReason = (assetCategoryType == AssetCategoryType.BOND ? "" : element.GetAttribute("notes")) switch
             {
                 string s when s.Split(";").Contains("Ex") => TradeReason.OwnerExerciseOption,
                 string s when s.Split(";").Contains("A") => TradeReason.OptionAssigned,

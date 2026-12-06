@@ -27,7 +27,7 @@ public abstract record TaxEvent : IAssetDatedEvent
     /// registration.
     /// </summary>
     [JsonIgnore]
-    public string CanonicalAssetName =>
+    public virtual string CanonicalAssetName =>
         ShareIdentity is not null && ShareIdentity.MatchesTicker(AssetName) ? ShareIdentity.UniqueTicker : AssetName;
 
     /// <summary>

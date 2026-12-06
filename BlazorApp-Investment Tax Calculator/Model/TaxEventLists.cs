@@ -15,6 +15,10 @@ public record TaxEventLists : IDividendLists, ITradeAndCorporateActionList
     public List<CashSettlement> CashSettlements { get; set; } = [];
     public List<InterestIncome> InterestIncomes { get; set; } = [];
     [JsonIgnore]
+    public List<ShareIdentityLink> BrokerShareLinks { get; } = [];
+    [JsonIgnore]
+    public List<string> ImportWarnings { get; } = [];
+    [JsonIgnore]
     public IEnumerable<TaxEvent> AllEvents => Trades.Cast<TaxEvent>()
         .Concat(CorporateActions.Cast<TaxEvent>())
         .Concat(Dividends.Cast<TaxEvent>())

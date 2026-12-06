@@ -14,6 +14,29 @@ namespace UnitTest.Test.TradeCalculations.Stocks;
 public class UkTradeCalculatorStockSplitTest
 {
     [Fact]
+    public void ReverseSplitDuringThirtyDayMatch_UsesTheUnitsOfEachTrade()
+    {
+        Trade buy = new()
+        {
+            AssetName = "EXAMPLE", Date = new(2024, 12, 2), AcquisitionDisposal = TradeType.ACQUISITION,
+            Quantity = 200, GrossProceed = new(200, "GBP", 1)
+        };
+        Trade sell = buy with { Date = new(2025, 1, 10), AcquisitionDisposal = TradeType.DISPOSAL, Quantity = 100, GrossProceed = new(125, "GBP", 1) };
+        StockSplit split = new() { AssetName = "EXAMPLE", Date = new(2025, 1, 15), SplitFrom = 10, SplitTo = 1 };
+        Trade repurchase = buy with { Date = new(2025, 1, 20), Quantity = 20, GrossProceed = new(240, "GBP", 1) };
+
+        var results = TradeCalculationHelper.CalculateTrades([buy, sell, split, repurchase], out var pools);
+        var disposal = results.Single(t => t.AcquisitionDisposal == TradeType.DISPOSAL);
+        var match = disposal.MatchHistory.Single();
+        match.TradeMatchType.ShouldBe(TaxMatchType.BED_AND_BREAKFAST);
+        match.MatchDisposalQty.ShouldBe(100m);
+        match.MatchAcquisitionQty.ShouldBe(10m);
+        disposal.TotalAllowableCost.Amount.ShouldBe(120m);
+        disposal.Gain.Amount.ShouldBe(5m);
+        pools.GetExistingOrInitialise("EXAMPLE").Quantity.ShouldBe(30m);
+    }
+
+    [Fact]
     public void TestStockSplitOnSameDay_DoesNotAdjustSameDayMatching()
     {
         Trade sameDayBuy = new()

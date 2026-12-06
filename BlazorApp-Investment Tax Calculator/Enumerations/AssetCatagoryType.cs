@@ -18,7 +18,10 @@ public enum AssetCategoryType
     OPTION,
     [HmrcAssetCategoryType(AssetGroupType.LISTEDSHARES)]
     [Description("Fund/ETF")]
-    FUND
+    FUND,
+    [HmrcAssetCategoryType(AssetGroupType.LISTEDSHARES)]
+    [Description("Listed bond")]
+    BOND
 }
 
 public enum AssetGroupType

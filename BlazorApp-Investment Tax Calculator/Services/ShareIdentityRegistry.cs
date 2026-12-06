@@ -65,7 +65,7 @@ public class ShareIdentityRegistry
     /// Without an identity these events fall back to exact asset name matching, the correct rule for a contract.
     /// </summary>
     private static bool IsShareEvent(TaxEvent taxEvent) =>
-        taxEvent is not (OptionTrade or FutureContractTrade or CashSettlement);
+        taxEvent is not (OptionTrade or FutureContractTrade or CashSettlement or Trade { AssetType: AssetCategoryType.BOND });
 
     /// <summary>
     /// Resolve the identity for a specific event, preferring its own ISIN (a reliable unique identifier) over the

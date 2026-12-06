@@ -45,15 +45,19 @@ public partial class ImportFile : IDisposable
                 try
                 {
                     TaxEventLists events = await fileParseController.ReadFile(file, columnMappingModal.ShowAsync);
-                    ShowDividendRegionUnknownWarning(events);
                     // Build share identities over already imported events and the new file together, so a symbol
                     // pair split across statements (e.g. "DIS" in one and "DISm" in another) resolves to the same
                     // share, and duplicate signatures are compared using the canonical asset names.
-                    ShareIdentityRegistry.RegisterEvents(taxEventLists.AllEvents.Concat(events.AllEvents));
+                    var previewRegistry = new ShareIdentityRegistry();
+                    previewRegistry.ImportManualLinks(ShareIdentityRegistry.ManualLinks.Concat(events.BrokerShareLinks));
+                    previewRegistry.RegisterEvents(taxEventLists.AllEvents.Concat(events.AllEvents));
                     ExecutionState executionState = await CheckDuplicateAndConfirm(events);
                     if (executionState is ExecutionState.SKIP_FILE) continue;
                     if (executionState is ExecutionState.SKIP_DUPLICATE) taxEventLists.AddData(events, true);
                     if (executionState is ExecutionState.INCLUDE_DUPLICATE) taxEventLists.AddData(events, false);
+                    ShareIdentityRegistry.ImportManualLinks(events.BrokerShareLinks);
+                    foreach (string warning in events.ImportWarnings) toastService.ShowWarning(warning);
+                    ShowDividendRegionUnknownWarning(events);
                     OptionHelper.CheckOptions(taxEventLists);
                 }
                 catch (Exception ex)
@@ -62,6 +66,7 @@ public partial class ImportFile : IDisposable
                 }
                 finally
                 {
+                    ShareIdentityRegistry.RegisterEvents(taxEventLists.AllEvents);
                     FileImportState.IncrementProcessedFiles();
                 }
             }

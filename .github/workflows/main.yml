@@ -3,10 +3,13 @@ on:
   push:
     branches:
       - master
+  pull_request:
+    branches:
+      - master
   workflow_dispatch:
   
 permissions:
-  contents: write
+  contents: read
 jobs:
   build-project:
   # use ubuntu-latest image to run steps on
@@ -19,8 +22,6 @@ jobs:
          dotnet-version: 10.0.x
      - name: Install .NET WASM Build Tools
        run: dotnet workload install wasm-tools
-     - name: Add Github packages as source
-       run: dotnet nuget add source --username alexpung --password ${{ secrets.READPACKAGES }} --store-password-in-clear-text --name github "https://nuget.pkg.github.com/alexpung/index.json"
      - name: Build solution
        run: dotnet build --configuration Release
      - name: Run unit tests
@@ -30,6 +31,7 @@ jobs:
      - name: Run Playwright tests
        run: dotnet test PlaywrightTests/PlaywrightTests.csproj --configuration Release
      - name: Upload coverage reports to Codecov
+       if: github.ref == 'refs/heads/master'
        uses: codecov/codecov-action@v3
        env: 
          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
@@ -40,6 +42,23 @@ jobs:
        run: |
          $indexPath = "dist/Web/wwwroot/index.html"
          (Get-Content $indexPath) -replace '<base href=\"/\" />', '<base href=\"/UK-Investment-tax-calculator/\" />' | Set-Content $indexPath
+     - uses: actions/upload-artifact@v4
+       if: github.ref == 'refs/heads/master'
+       with:
+         name: pages
+         path: dist/Web/wwwroot
+         include-hidden-files: true
+  deploy:
+    needs: build-project
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+     - uses: actions/download-artifact@v4
+       with:
+         name: pages
+         path: dist/Web/wwwroot
      - name: Deploy
        uses: peaceiris/actions-gh-pages@v3
        with:

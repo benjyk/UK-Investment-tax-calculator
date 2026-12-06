@@ -3,12 +3,18 @@ using InvestmentTaxCalculator.Model.Interfaces;
 
 using System.Collections.Immutable;
 using System.Text;
+using System.Text.Json.Serialization;
 
 namespace InvestmentTaxCalculator.Model.TaxEvents;
 
 public record Trade : TaxEvent, ITextFilePrintable
 {
     public virtual AssetCategoryType AssetType { get; set; } = AssetCategoryType.STOCK;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public BondTaxTreatment BondTaxTreatment { get; set; }
+    [JsonIgnore]
+    public override string CanonicalAssetName => AssetType == AssetCategoryType.BOND
+        ? $"Bond ({BondTax.SecurityReference(this)})" : base.CanonicalAssetName;
     public virtual required TradeType AcquisitionDisposal { get; set; }
     private decimal _quantity;
     /// <summary>
