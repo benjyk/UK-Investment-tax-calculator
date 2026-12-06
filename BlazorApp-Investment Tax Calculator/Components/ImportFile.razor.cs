@@ -42,6 +42,10 @@ public partial class ImportFile : IDisposable
         {
             foreach (var file in files)
             {
+                // A JSON parser can restore settings while reading. Keep the old settings until the file is accepted.
+                var previousRanges = Residency.Ranges;
+                var previousLinks = ShareIdentityRegistry.ManualLinks.ToHashSet();
+                bool accepted = false;
                 try
                 {
                     TaxEventLists events = await fileParseController.ReadFile(file, columnMappingModal.ShowAsync);
@@ -53,12 +57,16 @@ public partial class ImportFile : IDisposable
                     previewRegistry.RegisterEvents(taxEventLists.AllEvents.Concat(events.AllEvents));
                     ExecutionState executionState = await CheckDuplicateAndConfirm(events);
                     if (executionState is ExecutionState.SKIP_FILE) continue;
-                    if (executionState is ExecutionState.SKIP_DUPLICATE) taxEventLists.AddData(events, true);
-                    if (executionState is ExecutionState.INCLUDE_DUPLICATE) taxEventLists.AddData(events, false);
+                    bool skipDuplicates = executionState is ExecutionState.SKIP_DUPLICATE;
+                    TaxEventLists candidate = new();
+                    candidate.AddData(taxEventLists);
+                    candidate.AddData(events, skipDuplicates);
+                    OptionHelper.CheckOptions(candidate);
+                    taxEventLists.AddData(events, skipDuplicates);
                     ShareIdentityRegistry.ImportManualLinks(events.BrokerShareLinks);
+                    accepted = true;
                     foreach (string warning in events.ImportWarnings) toastService.ShowWarning(warning);
                     ShowDividendRegionUnknownWarning(events);
-                    OptionHelper.CheckOptions(taxEventLists);
                 }
                 catch (Exception ex)
                 {
@@ -66,6 +74,12 @@ public partial class ImportFile : IDisposable
                 }
                 finally
                 {
+                    if (!accepted)
+                    {
+                        Residency.Ranges = previousRanges;
+                        foreach (var link in ShareIdentityRegistry.ManualLinks.Except(previousLinks).ToList())
+                            ShareIdentityRegistry.RemoveLink(link);
+                    }
                     ShareIdentityRegistry.RegisterEvents(taxEventLists.AllEvents);
                     FileImportState.IncrementProcessedFiles();
                 }

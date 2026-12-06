@@ -50,6 +50,21 @@ public class IBFlexCorporateActionTest
     }
 
     [Fact]
+    public void IssueForwardSplit_LinksBothSecuritiesAndAppliesOnlyOnceAcrossAccounts()
+    {
+        const string xml = """
+            <FlexStatement>
+              <CorporateAction type="FI" symbol="ABC.OLD" description="ABC(US0000000003) SPLIT 10 FOR 1 (ABC.OLD, SAMPLE INC, US0000000003)" dateTime="02-Oct-24" quantity="-8" actionID="1" />
+              <CorporateAction type="FI" symbol="XYZ" description="ABC(US0000000003) SPLIT 10 FOR 1 (XYZ, SAMPLE INC, US0000000004)" dateTime="02-Oct-24" quantity="80" actionID="1" />
+              <CorporateAction type="FI" symbol="XYZ" description="ABC(US0000000003) SPLIT 10 FOR 1 (XYZ, SAMPLE INC, US0000000004)" dateTime="02-Oct-24" quantity="10" actionID="2" />
+            </FlexStatement>
+            """;
+        var events = new IBParseController(new()).ParseFile(xml);
+        events.CorporateActions.Count.ShouldBe(1);
+        events.BrokerShareLinks.Single().ShouldBe(new ShareIdentityLink("US0000000003", "US0000000004"));
+    }
+
+    [Fact]
     public void IssueChange_LinksOldAndNewIsinsAcrossFiles_MergerNeedsManualConsideration()
     {
         var parser = new IBParseController(new());
@@ -77,6 +92,43 @@ public class IBFlexCorporateActionTest
         buy.AssetName.ShouldBe("OLD");
     }
 
+    [Theory]
+    [InlineData("BOND", "-10", "US0000000002", "0")]
+    [InlineData("STK", "-5", "US0000000002", "0")]
+    [InlineData("STK", "-10", "US0000000003", "0")]
+    [InlineData("STK", "-10", "US0000000002", "5")]
+    public void IssueChange_RequiresEvidenceOfAnEvenShareExchange(string category, string removed, string isin, string cash)
+    {
+        string xml = $"""
+            <FlexStatement>
+              <CorporateAction type="IC" assetCategory="{category}" quantity="{removed}" description="OLD(GB0000000001) CUSIP/ISIN CHANGE TO (US0000000002)" />
+              <CorporateAction type="IC" assetCategory="{category}" quantity="10" isin="{isin}" proceeds="{cash}" description="OLD(GB0000000001) CUSIP/ISIN CHANGE TO (US0000000002)" />
+            </FlexStatement>
+            """;
+        var events = new IBParseController(new()).ParseFile(xml);
+        events.BrokerShareLinks.ShouldBeEmpty();
+        events.ImportWarnings.Single().ShouldContain("Reconcile");
+    }
+
+    [Fact]
+    public void BillMaturity_PreservesDistinctAccountsAndRejectsAmbiguousRows()
+    {
+        var xml = XElement.Parse("""
+            <FlexStatements>
+              <FlexStatement accountId="A"><CorporateAction type="TM" assetCategory="BILL" symbol="BILL" isin="US0000000001"
+                description="Bill maturity" dateTime="01-Jun-25" quantity="-1000" proceeds="1000" currency="GBP" fxRateToBase="1" /></FlexStatement>
+              <FlexStatement accountId="B"><CorporateAction type="TM" assetCategory="BILL" symbol="BILL" isin="US0000000001"
+                description="Bill maturity" dateTime="01-Jun-25" quantity="-1000" proceeds="1000" currency="GBP" fxRateToBase="1" /></FlexStatement>
+            </FlexStatements>
+            """);
+        IBXmlBondRedemptionParser.ParseXml(xml).Count().ShouldBe(2);
+        var last = xml.Descendants("CorporateAction").Last();
+        last.Parent!.SetAttributeValue("accountId", "A");
+        Should.Throw<ParseException>(() => IBXmlBondRedemptionParser.ParseXml(xml).ToList()).Message.ShouldContain("Transaction ID");
+        last.SetAttributeValue("isin", "");
+        Should.Throw<ParseException>(() => IBXmlBondRedemptionParser.ParseXml(xml).ToList()).Message.ShouldContain("Include ISIN");
+    }
+
     [Fact]
     public void BondMaturity_UsesPrincipalAndCommissionOnce_RequiresPerSecurityTreatment()
     {
@@ -95,11 +147,12 @@ public class IBFlexCorporateActionTest
         events.Trades.Count.ShouldBe(2);
         events.Trades[0].NetProceed.Amount.ShouldBe(951m);
         Should.Throw<InvalidOperationException>(() => TradeCalculationHelper.CalculateTrades(events.AllEvents, out _));
-        foreach (var trade in events.Trades) trade.BondTaxTreatment = BondTaxTreatment.ListedCapitalGain;
+        // A later import for the same ISIN inherits its one existing choice.
+        events.Trades[0].BondTaxTreatment = BondTaxTreatment.ListedCapitalGain;
         var sale = TradeCalculationHelper.CalculateTrades(events.AllEvents, out _).Single(t => t.AcquisitionDisposal == TradeType.DISPOSAL);
         sale.Gain.Amount.ShouldBe(49m);
         sale.AssetCategoryType.GetHmrcAssetCategoryType().ShouldBe(AssetGroupType.LISTEDSHARES);
-        events.Trades[0].BondTaxTreatment = BondTaxTreatment.Exempt;
+        events.Trades[1].BondTaxTreatment = BondTaxTreatment.Exempt;
         Should.Throw<InvalidOperationException>(() => TradeCalculationHelper.CalculateTrades(events.AllEvents, out _));
         foreach (var treatment in new[] { BondTaxTreatment.Exempt, BondTaxTreatment.Income, BondTaxTreatment.ReportSeparately })
         {

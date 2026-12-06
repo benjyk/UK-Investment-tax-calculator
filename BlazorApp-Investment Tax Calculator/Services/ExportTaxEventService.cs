@@ -18,6 +18,7 @@ public class ExportTaxEventService(TaxEventLists taxEventLists, ResidencyStatusR
             FutureContractTrades = taxEventLists.FutureContractTrades,
             CashSettlements = taxEventLists.CashSettlements,
             InterestIncomes = taxEventLists.InterestIncomes,
+            ImportWarnings = taxEventLists.ImportWarnings,
             ResidencyStatusRanges = residencyStatusRecord.Ranges,
             ShareIdentityLinks = [.. shareIdentityRegistry.ManualLinks]
         };

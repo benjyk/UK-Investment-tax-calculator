@@ -8,48 +8,92 @@ namespace InvestmentTaxCalculator.Parser.InteractiveBrokersXml;
 
 public static partial class IBXmlShareChangeParser
 {
-    [GeneratedRegex(@"^[^(]+\(([A-Z]{2}[A-Z0-9]{9}[0-9])\)\s+CUSIP/ISIN CHANGE TO\s+\(([A-Z]{2}[A-Z0-9]{9}[0-9])\)", RegexOptions.CultureInvariant)]
+    private const string Isin = @"([A-Z]{2}[A-Z0-9]{9}[0-9])";
+    [GeneratedRegex(@"^[^(]+\(" + Isin + @"\)\s+CUSIP/ISIN CHANGE TO\s+\(" + Isin + @"\)", RegexOptions.CultureInvariant)]
     private static partial Regex IsinChange();
+
+    [GeneratedRegex(@"^[^(]+\(" + Isin + @"\)\s+SPLIT\s+[^()]+\(([^,]+),.*?,\s*" + Isin + @"\)\s*$", RegexOptions.CultureInvariant)]
+    private static partial Regex SplitWithIsins();
 
     public static void ReadActions(XElement document, AssetTypeToLoadSetting settings, TaxEventLists result)
     {
-        foreach (var row in document.Descendants("CorporateAction"))
+        var rows = document.Descendants("CorporateAction").Where(row => row.GetOptionalAttribute("levelOfDetail") is "" or "DETAIL")
+            .Where(row => row.GetOptionalAttribute("type") is "IC" or "TC" or "FI" or "FS" or "RS");
+        foreach (var group in rows.GroupBy(row =>
         {
             string type = row.GetOptionalAttribute("type");
-            if (type is not ("IC" or "TC")) continue;
-            string category = row.GetOptionalAttribute("assetCategory");
+            string description = row.GetOptionalAttribute("description");
+            Match ids = type == "IC" ? IsinChange().Match(description) : Match.Empty;
+            return (Type: type, Category: row.GetOptionalAttribute("assetCategory"), Description: ids.Success ? ids.Value : description,
+                Account: row.GetOptionalAttribute("accountId"), Date: row.GetOptionalAttribute("dateTime"), Id: row.GetOptionalAttribute("actionID"));
+        }))
+        {
+            var (type, category, description, _, _, _) = group.Key;
             bool enabled = category switch
             {
                 "STK" or "" => settings.LoadStocks,
                 "FUND" => settings.LoadFunds,
                 "WAR" => settings.LoadOptions,
+                "BOND" or "BILL" => settings.LoadBonds,
                 _ => false
             };
             if (!enabled) continue;
-            string description = row.GetAttribute("description");
-            string message;
-            if (type == "IC")
+
+            if (type is "FS" or "RS" or "FI")
             {
-                // IBKR repeats the description on the removal and delivery. Only the delivered instrument
-                // can corroborate the new ISIN. Never infer continuity from a ticker reused by another issuer.
-                if (!decimal.TryParse(row.GetOptionalAttribute("quantity"), NumberStyles.Number,
-                    CultureInfo.InvariantCulture, out decimal quantity) || quantity <= 0) continue;
-                var ids = IsinChange().Match(description);
-                string isin = row.GetOptionalAttribute("isin");
-                if (category != "WAR" && ids.Success && (isin.Length == 0 || isin == ids.Groups[2].Value))
+                var ids = SplitWithIsins().Match(description);
+                if (category is not ("" or "STK" or "FUND") || !ids.Success) continue;
+                foreach (var row in group)
                 {
-                    var link = new ShareIdentityLink(ids.Groups[1].Value, ids.Groups[2].Value);
-                    if (link.Reference != link.LinkedReference && !result.BrokerShareLinks.Contains(link))
-                        result.BrokerShareLinks.Add(link);
-                    continue;
+                    string symbol = row.GetAttribute("symbol");
+                    if (symbol.EndsWith(".OLD", StringComparison.OrdinalIgnoreCase) || ids.Groups[2].Value.Trim() != symbol) continue;
+                    string newIsin = ids.Groups[3].Value;
+                    string reported = row.GetOptionalAttribute("isin");
+                    if (reported.Length == 0 || reported == newIsin)
+                        AddLink(result, ids.Groups[1].Value, newIsin);
+                    else
+                        Warn(result, $"Check the ISINs of both holdings for this stock split. {description}");
                 }
-                message = $"Review the instrument change in your statement and reconcile the affected holdings. {description}";
             }
-            else
+            else if (type == "IC")
             {
-                message = $"Review this takeover and enter its actual consideration in Corporate Actions. {description}";
+                var ids = IsinChange().Match(description);
+                if (category is "STK" or "FUND" && ids.Success && IsShareExchange(group, ids.Groups[1].Value, ids.Groups[2].Value))
+                    AddLink(result, ids.Groups[1].Value, ids.Groups[2].Value);
+                else
+                    Warn(result, $"Reconcile this issue change before using the tax totals. Review both holdings and any consideration. {description}");
             }
-            if (!result.ImportWarnings.Contains(message)) result.ImportWarnings.Add(message);
+            else if (type == "TC")
+            {
+                Warn(result, $"Check that this takeover and its actual consideration are entered in Corporate Actions. {description}");
+            }
         }
+    }
+
+    private static bool IsShareExchange(IEnumerable<XElement> rows, string oldIsin, string newIsin)
+    {
+        decimal removed = 0, delivered = 0;
+        foreach (var row in rows)
+        {
+            if (!decimal.TryParse(row.GetOptionalAttribute("quantity"), NumberStyles.Number, CultureInfo.InvariantCulture, out decimal quantity)) return false;
+            string cash = row.GetOptionalAttribute("proceeds");
+            if (cash.Length > 0 && (!decimal.TryParse(cash, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal proceeds) || proceeds != 0)) return false;
+            string reported = row.GetOptionalAttribute("isin");
+            if (reported.Length > 0 && reported != (quantity > 0 ? newIsin : oldIsin)) return false;
+            if (quantity > 0) delivered += quantity;
+            else removed -= quantity;
+        }
+        return delivered > 0 && (removed == 0 || removed == delivered);
+    }
+
+    private static void AddLink(TaxEventLists result, string oldIsin, string newIsin)
+    {
+        var link = new ShareIdentityLink(oldIsin, newIsin);
+        if (oldIsin != newIsin && !result.BrokerShareLinks.Contains(link)) result.BrokerShareLinks.Add(link);
+    }
+
+    private static void Warn(TaxEventLists result, string message)
+    {
+        if (!result.ImportWarnings.Contains(message)) result.ImportWarnings.Add(message);
     }
 }

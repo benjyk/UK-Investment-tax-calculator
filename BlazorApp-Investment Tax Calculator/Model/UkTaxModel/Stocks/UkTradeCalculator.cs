@@ -46,7 +46,7 @@ public class UkTradeCalculator(UkSection104Pools section104Pools, ITradeAndCorpo
         if (trade1.CalculationCompleted || trade2.CalculationCompleted) return;
         MatchAdjustment matchAdjustment = StockRelevantCorporateActions
             .Aggregate(new MatchAdjustment(), (matchAdjustment, corporateAction) => corporateAction.TradeMatching(trade1, trade2, matchAdjustment));
-        tradePairSorter.SetQuantityAdjustmentFactor(matchAdjustment.MatchAdjustmentFactor);
+        tradePairSorter.SetQuantityAdjustmentFactor(matchAdjustment.UnitsAfter, matchAdjustment.UnitsBefore);
         TradeMatch disposalTradeMatch = new()
         {
             Date = DateOnly.FromDateTime(tradePairSorter.DisposalTrade.Date),

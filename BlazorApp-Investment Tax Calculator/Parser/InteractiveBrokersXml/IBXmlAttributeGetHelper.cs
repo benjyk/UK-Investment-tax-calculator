@@ -8,6 +8,14 @@ namespace InvestmentTaxCalculator.Parser.InteractiveBrokersXml;
 
 public static class IBXmlAttributeGetHelper
 {
+    public static string GetBondIsin(this XElement element)
+    {
+        string isin = element.GetOptionalAttribute("isin");
+        if (isin.Length == 0)
+            throw new ParseException($"Include ISIN on the bond order and maturity rows for {element.GetAttribute("symbol")} in the Flex query so they can use the same cost basis.");
+        return isin;
+    }
+
     public static ImmutableList<DescribedMoney> BuildExpenses(this XElement element)
     {
         List<DescribedMoney> expenses = [];

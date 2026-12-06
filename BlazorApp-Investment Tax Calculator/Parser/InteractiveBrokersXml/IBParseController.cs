@@ -36,7 +36,7 @@ public class IBParseController(AssetTypeToLoadSetting assetTypeToLoadSetting) : 
 
     public bool CheckFileValidity(string data, string contentType)
     {
-        if (contentType != "text/xml") return false;
+        if (contentType.Split(';')[0].Trim().ToLowerInvariant() is not ("text/xml" or "application/xml")) return false;
         XElement? xml = XDocument.Parse(data).Root;
         if (xml is null) return false;
         return xml.DescendantsAndSelf("FlexQueryResponse").Any() && xml.Descendants("FlexStatements").Any();

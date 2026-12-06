@@ -27,8 +27,15 @@ public abstract record TaxEvent : IAssetDatedEvent
     /// registration.
     /// </summary>
     [JsonIgnore]
-    public virtual string CanonicalAssetName =>
-        ShareIdentity is not null && ShareIdentity.MatchesTicker(AssetName) ? ShareIdentity.UniqueTicker : AssetName;
+    public string CanonicalAssetName
+    {
+        get
+        {
+            if (this is Trade { AssetType: Enumerations.AssetCategoryType.BOND } bond)
+                return $"Bond ({BondTax.SecurityReference(bond)})";
+            return ShareIdentity is not null && ShareIdentity.MatchesTicker(AssetName) ? ShareIdentity.UniqueTicker : AssetName;
+        }
+    }
 
     /// <summary>
     /// Whether the given ticker refers to the same asset as this event, matching any recorded ticker variation of

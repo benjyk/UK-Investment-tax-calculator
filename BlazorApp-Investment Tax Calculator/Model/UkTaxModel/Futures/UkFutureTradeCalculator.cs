@@ -27,7 +27,7 @@ public class UkFutureTradeCalculator(UkSection104Pools section104Pools, ITradeAn
         if (trade1.CalculationCompleted || trade2.CalculationCompleted) return;
         MatchAdjustment matchAdjustment = FutureRelevantCorporateActions
             .Aggregate(new MatchAdjustment(), (matchAdjustment, corporateAction) => corporateAction.TradeMatching(trade1, trade2, matchAdjustment));
-        tradePairSorter.SetQuantityAdjustmentFactor(matchAdjustment.MatchAdjustmentFactor);
+        tradePairSorter.SetQuantityAdjustmentFactor(matchAdjustment.UnitsAfter, matchAdjustment.UnitsBefore);
         WrappedMoney buyContractValue = tradePairSorter.BuyTrade.GetProportionedContractValue(tradePairSorter.BuyMatchQuantity);
         WrappedMoney sellContractValue = tradePairSorter.SellTrade.GetProportionedContractValue(tradePairSorter.SellMatchQuantity);
         WrappedMoney contractGain = sellContractValue - buyContractValue;

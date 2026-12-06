@@ -14,7 +14,7 @@ public static class BondTax
 
     public static BondTaxTreatment Treatment(IEnumerable<Trade> trades)
     {
-        BondTaxTreatment first = trades.First().BondTaxTreatment;
-        return trades.All(t => t.BondTaxTreatment == first) ? first : BondTaxTreatment.Unreviewed;
+        var choices = trades.Select(t => t.BondTaxTreatment).Where(t => t != BondTaxTreatment.Unreviewed).Distinct().Take(2).ToList();
+        return choices.Count == 1 ? choices[0] : BondTaxTreatment.Unreviewed;
     }
 }

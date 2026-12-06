@@ -21,7 +21,8 @@ public static class IBXmlStockTradeParser
         return ParseXml(document, "FUND", AssetCategoryType.FUND);
     }
 
-    public static IList<Trade> ParseBondXml(XElement document) => ParseXml(document, "BOND", AssetCategoryType.BOND);
+    public static IEnumerable<Trade> ParseBondXml(XElement document) =>
+        ParseXml(document, "BOND", AssetCategoryType.BOND).Concat(ParseXml(document, "BILL", AssetCategoryType.BOND));
 
     private static IList<Trade> ParseXml(XElement document, string ibAssetCategory, AssetCategoryType assetCategoryType)
     {
@@ -49,7 +50,7 @@ public static class IBXmlStockTradeParser
                 string s when s.Split(";").Contains("Ep") => TradeReason.Expired,
                 _ => TradeReason.OrderedTrade
             },
-            Isin = element.GetOptionalAttribute("isin")
+            Isin = assetCategoryType == AssetCategoryType.BOND ? element.GetBondIsin() : element.GetOptionalAttribute("isin")
         };
     }
 }

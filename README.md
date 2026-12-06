@@ -146,7 +146,7 @@ The importer reads stock splits, including issue forward splits, and links share
 
 Required fields: `type`, `symbol`, `description`, `dateTime` (Date/Time).
 
-Include asset class, ISIN, quantity, account ID, action ID and transaction ID. For bond maturities include proceeds, currency and the FX rate to base. Choose the tax treatment for each imported bond under **Import Data**. The calculator includes taxable listed bonds in the listed securities totals. It leaves exempt principal out of the report. Report income-taxed gains and other securities, including unlisted bonds, separately.
+Include asset class, ISIN, quantity, account ID, action ID and transaction ID. Include ISIN on both orders and maturities for bonds and Treasury bills. For maturities include proceeds, currency and the FX rate to base. Choose the tax treatment for each imported bond under **Import Data**. The calculator includes taxable listed bonds in the listed securities totals. It leaves exempt principal out of the report. Report income-taxed gains and other securities, including unlisted bonds, separately.
 
 When moving from the February 2026 fork, import the original Flex XML. Keep the old JSON to look up manual entries. That fork used the current fund identifier for bonds and stored symbol changes in a different format.
 

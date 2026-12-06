@@ -15,7 +15,7 @@ public class AssetTypeToLoadSetting
 
     public TaxEventLists FilterTaxEvent(TaxEventLists taxEventLists)
     {
-        TaxEventLists resultFiltered = new();
+        TaxEventLists resultFiltered = new() { ImportWarnings = [.. taxEventLists.ImportWarnings] };
         if (LoadDividends) resultFiltered.Dividends.AddRange(taxEventLists.Dividends);
         resultFiltered.CorporateActions.AddRange(taxEventLists.CorporateActions);
         if (LoadStocks) resultFiltered.Trades.AddRange(taxEventLists.Trades.Where(trade => trade.AssetType == AssetCategoryType.STOCK));

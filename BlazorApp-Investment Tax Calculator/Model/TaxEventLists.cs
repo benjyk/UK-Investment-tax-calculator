@@ -16,8 +16,7 @@ public record TaxEventLists : IDividendLists, ITradeAndCorporateActionList
     public List<InterestIncome> InterestIncomes { get; set; } = [];
     [JsonIgnore]
     public List<ShareIdentityLink> BrokerShareLinks { get; } = [];
-    [JsonIgnore]
-    public List<string> ImportWarnings { get; } = [];
+    public List<string> ImportWarnings { get; set; } = [];
     [JsonIgnore]
     public IEnumerable<TaxEvent> AllEvents => Trades.Cast<TaxEvent>()
         .Concat(CorporateActions.Cast<TaxEvent>())
@@ -34,6 +33,7 @@ public record TaxEventLists : IDividendLists, ITradeAndCorporateActionList
 
     public void AddData(TaxEventLists taxEventLists, bool skipDuplicates)
     {
+        ImportWarnings.AddRange(taxEventLists.ImportWarnings.Except(ImportWarnings).ToList());
         if (skipDuplicates)
         {
             var existingTradeSigs = Trades.Select(t => t.GetDuplicateSignature()).ToHashSet();

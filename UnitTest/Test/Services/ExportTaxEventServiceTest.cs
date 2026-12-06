@@ -70,7 +70,8 @@ public class ExportTaxEventServiceTest
     public void OldForkBondAndSymbolChangesGiveMigrationMessage_UpstreamFundsAndNewBondsRoundTrip()
     {
         JsonParseController parser = new(new(), new(), new());
-        foreach (var json in new[] { """{"Trades":[{"AssetType":4}]}""", """{"CorporateActions":[{"$type":"symbolChange"}]}""" })
+        foreach (var json in new[] { """{"Trades":[{"AssetType":4}]}""", """{"ShareIdentityLinks":[],"Trades":[{"AssetType":4}]}""", """{"OptionTrades":[{"TradeReason":4}]}""",
+            """{"Trades":[{"TradeReason":4}]}""", """{"CorporateActions":[{"$type":"symbolChange"}]}""" })
             Should.Throw<InvestmentTaxCalculator.Parser.ParseException>(() => parser.ParseFile(json)).Message.ShouldContain("original IBKR Flex XML");
 
         TaxEventLists events = new();

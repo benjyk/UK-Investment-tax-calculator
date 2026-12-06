@@ -18,7 +18,8 @@ public record TradePairSorter<T> where T : ITradeTaxCalculation
     /// A disposal trade is the same as sell trade with the exception of close short
     /// </summary>
     public T SellTrade { get; init; }
-    private decimal _matchQuantityAdjustmentFactor = 1;
+    private decimal _unitsBefore = 1;
+    private decimal _unitsAfter = 1;
     private decimal _earlierMatchQuantity;
     private decimal _laterMatchQuantity;
     public decimal AcquisitionMatchQuantity => EarlierTrade.AcquisitionDisposal == TradeType.ACQUISITION ? _earlierMatchQuantity : _laterMatchQuantity;
@@ -58,14 +59,16 @@ public record TradePairSorter<T> where T : ITradeTaxCalculation
     public void UpdateQuantity()
     {
         // Keep the limiting side exact, including ratios whose inverse is a recurring decimal.
-        _laterMatchQuantity = Math.Min(LatterTrade.UnmatchedQty, EarlierTrade.UnmatchedQty * _matchQuantityAdjustmentFactor);
-        _earlierMatchQuantity = Math.Min(EarlierTrade.UnmatchedQty, LatterTrade.UnmatchedQty / _matchQuantityAdjustmentFactor);
+        _laterMatchQuantity = Math.Min(LatterTrade.UnmatchedQty, EarlierTrade.UnmatchedQty * _unitsAfter / _unitsBefore);
+        _earlierMatchQuantity = Math.Min(EarlierTrade.UnmatchedQty, LatterTrade.UnmatchedQty * _unitsBefore / _unitsAfter);
     }
 
-    public void SetQuantityAdjustmentFactor(decimal factor)
+    public void SetQuantityAdjustmentFactor(decimal factor, decimal unitsBefore = 1)
     {
-        if (factor <= 0) throw new ArgumentOutOfRangeException(nameof(factor), "Adjustment factor must be positive");
-        _matchQuantityAdjustmentFactor = factor;
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(factor);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(unitsBefore);
+        _unitsAfter = factor;
+        _unitsBefore = unitsBefore;
         UpdateQuantity();
     }
 }

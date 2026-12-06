@@ -16,7 +16,7 @@ public class JsonParseController(AssetTypeToLoadSetting assetTypeToLoadSetting, 
         using JsonDocument document = JsonDocument.Parse(data);
         JsonElement root = document.RootElement;
         if (root.ValueKind == JsonValueKind.Object && IsLegacyForkExport(root))
-            throw new ParseException("This older fork used a different bond identifier or symbol-change format. Import your original IBKR Flex XML and re-enter any manual events from the archived session.");
+            throw new ParseException("This older fork used a different format for bonds or corporate actions. Import your original IBKR Flex XML and re-enter any manual events from the archived session.");
         ExportImportData? result = root.Deserialize(MyJsonContext.Default.ExportImportData);
         if (result == null) return resultFiltered;
         RemoveShortPositionPrefixFromFutureNames(result.FutureContractTrades);
@@ -39,10 +39,15 @@ public class JsonParseController(AssetTypeToLoadSetting assetTypeToLoadSetting, 
             actions.EnumerateArray().Any(a => a.ValueKind == JsonValueKind.Object && a.TryGetProperty("$type", out var type) &&
                 type.ValueKind == JsonValueKind.String && type.GetString() == "symbolChange")) return true;
         // Upstream added residency metadata before it assigned 4 to FUND. The older fork used 4 for BOND.
-        return !root.TryGetProperty("ResidencyStatusRanges", out _) && !root.TryGetProperty("ShareIdentityLinks", out _) &&
-            root.TryGetProperty("Trades", out var trades) && trades.ValueKind == JsonValueKind.Array &&
-            trades.EnumerateArray().Any(t => t.ValueKind == JsonValueKind.Object && t.TryGetProperty("AssetType", out var type) &&
-                type.ValueKind == JsonValueKind.Number && type.TryGetInt32(out int value) && value == 4);
+        bool hasUpstreamResidency = root.TryGetProperty("ResidencyStatusRanges", out var ranges) && ranges.ValueKind == JsonValueKind.Array;
+        return (!hasUpstreamResidency && ContainsLegacyValue("Trades", "AssetType")) || ContainsLegacyValue("Trades", "TradeReason") ||
+            ContainsLegacyValue("OptionTrades", "TradeReason");
+
+        // The fork also emitted synthetic merger acquisitions with TradeReason.CorporateAction = 4.
+        bool ContainsLegacyValue(string list, string property) =>
+            root.TryGetProperty(list, out var trades) && trades.ValueKind == JsonValueKind.Array &&
+            trades.EnumerateArray().Any(t => t.ValueKind == JsonValueKind.Object && t.TryGetProperty(property, out var value) &&
+                value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int code) && code == 4);
     }
 
     /// <summary>

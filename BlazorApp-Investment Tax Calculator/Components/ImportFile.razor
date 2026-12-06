@@ -5,6 +5,7 @@
 @using Services
 
 @inject TaxEventLists taxEventLists
+@inject ResidencyStatusRecord Residency
 @inject FileParseController fileParseController
 @inject ToastService toastService
 
@@ -64,7 +65,16 @@
             </div>
         </div>
 
-        <BondTaxSettings />
+        <BondTaxSettings Trades="@taxEventLists.Trades" />
+        @if (taxEventLists.ImportWarnings.Count > 0)
+        {
+            <aside class="alert alert-warning">
+                <h5>Transactions to review</h5>
+                <ul class="mb-0">
+                    @foreach (var warning in taxEventLists.ImportWarnings) { <li>@warning</li> }
+                </ul>
+            </aside>
+        }
 
         <!-- Import Statistics -->
         <div class="mb-3">

@@ -11,14 +11,15 @@ public static class IBXmlStockSplitParser
     {
         List<StockSplit> splits = [];
         HashSet<(string Symbol, string Event)> seen = [];
+        HashSet<string> splitTerms = [];
         foreach (var row in document.Descendants("CorporateAction").Where(row => row.GetAttribute("type") is "FS" or "RS" or "FI"))
         {
             // Flex can include both the removal of the .OLD line and delivery of the new shares.
             if (row.GetAttribute("symbol").EndsWith(".OLD", StringComparison.OrdinalIgnoreCase)) continue;
             if (StockSplitMaker(row) is not { } split) continue;
             string id = row.GetOptionalAttribute("actionID");
-            if (seen.Add((split.AssetName, id.Length > 0 ? id : split.GetDuplicateSignature())))
-                splits.Add(split);
+            if (id.Length > 0 && !seen.Add((split.AssetName, id))) continue;
+            if (splitTerms.Add(split.GetDuplicateSignature())) splits.Add(split);
         }
         return splits;
     }
@@ -40,6 +41,7 @@ public static class IBXmlStockSplitParser
         return new StockSplit
         {
             AssetName = element.GetAttribute("symbol"),
+            Isin = element.GetOptionalAttribute("isin"),
             Date = XmlParserHelper.ParseDate(element.GetAttribute("dateTime")),
             SplitTo = int.Parse(matchResult.Groups[1].Value),
             SplitFrom = int.Parse(matchResult.Groups[2].Value),

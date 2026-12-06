@@ -1,14 +1,13 @@
 @using InvestmentTaxCalculator.Model
 @using InvestmentTaxCalculator.Model.TaxEvents
-@inject TaxEventLists Events
 
-@if (BondTax.GroupBySecurity(Events.Trades).Any())
+@if (BondTax.GroupBySecurity(Trades).Any())
 {
     <fieldset class="mb-4">
         <legend class="h5">Bond tax treatment</legend>
         <p>Choose how to report each bond's sale or redemption. Only taxable listed securities enter the capital gains report.
             Report income-taxed gains and unlisted securities separately. Bond coupons and accrued interest use the statement of funds.</p>
-        @foreach (var bond in BondTax.GroupBySecurity(Events.Trades))
+        @foreach (var bond in BondTax.GroupBySecurity(Trades))
         {
             <label class="form-label d-block">
                 @bond.First().AssetName @if (bond.Key != bond.First().AssetName) { <span>(@bond.Key)</span> }
@@ -25,6 +24,8 @@
 }
 
 @code {
+    [Parameter, EditorRequired] public required List<Trade> Trades { get; set; }
+
     private static void SetTreatment(IEnumerable<Trade> trades, BondTaxTreatment treatment)
     {
         foreach (Trade trade in trades) trade.BondTaxTreatment = treatment;

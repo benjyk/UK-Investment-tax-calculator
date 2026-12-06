@@ -36,6 +36,29 @@ public class CalculationWorkflowTests : PlaywrightTestBase
     private const int ExpectedSummaryMoneyColumns = 3;
 
     [Test]
+    public async Task BondImportedAfterPageLoad_ShowsTreatmentAndCalculatesListedGain()
+    {
+        await NavigateAndWaitForBlazorAsync("/MainCalculatorPage");
+        const string xml = """
+            <FlexQueryResponse><FlexStatements><FlexStatement>
+              <Order levelOfDetail="ORDER" assetCategory="BOND" symbol="EXAMPLE" description="Example bond" isin="GB0000000001"
+                dateTime="01-Jan-25" currency="GBP" buySell="BUY" quantity="1000" proceeds="-950" fxRateToBase="1" taxes="0" ibCommission="0" />
+              <CorporateAction type="BM" assetCategory="BOND" symbol="EXAMPLE" isin="GB0000000001" description="Redemption"
+                dateTime="01-Jun-25" quantity="-1000" proceeds="1000" currency="GBP" fxRateToBase="1" />
+            </FlexStatement></FlexStatements></FlexQueryResponse>
+            """;
+        await Page.Locator("input[type='file']").First.SetInputFilesAsync(new FilePayload
+        {
+            Name = "bond.xml", MimeType = "application/xml", Buffer = System.Text.Encoding.UTF8.GetBytes(xml)
+        });
+        var treatment = Page.GetByRole(AriaRole.Combobox, new() { Name = "EXAMPLE (GB0000000001)" });
+        await Expect(treatment).ToBeVisibleAsync();
+        await treatment.SelectOptionAsync("ListedCapitalGain");
+        await Page.GetByRole(AriaRole.Button, new() { Name = "Start Calculation" }).ClickAsync();
+        await Expect(Page.Locator("tr[data-metric='cgt-total'] [data-metric='gain']")).ToContainTextAsync("£50.00");
+    }
+
+    [Test]
     public async Task LoadXmlFile_ShowsImportStatistics()
     {
         await NavigateAndWaitForBlazorAsync("/MainCalculatorPage");

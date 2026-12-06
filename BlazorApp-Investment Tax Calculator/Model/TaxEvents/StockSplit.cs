@@ -52,7 +52,7 @@ public record StockSplit : CorporateAction, IChangeSection104
 
         if (!IsSameAsset(trade1.AssetName) || !IsSameAsset(trade2.AssetName)) return matchAdjustment;
         if (!(earlierTradeDate < splitDate && splitDate <= laterTradeDate)) return matchAdjustment;
-        matchAdjustment.MatchAdjustmentFactor *= (decimal)SplitTo / SplitFrom;
+        matchAdjustment.ApplySplit(SplitFrom, SplitTo);
         matchAdjustment.CorporateActions.Add(this);
         return matchAdjustment;
     }

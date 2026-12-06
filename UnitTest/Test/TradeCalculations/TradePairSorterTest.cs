@@ -46,6 +46,21 @@ public class TradePairSorterTests
     }
 
     [Fact]
+    public void ThreeForOneConsolidation_ExactlyMatchesWholeUnits()
+    {
+        _trade1.AcquisitionDisposal.Returns(TradeType.DISPOSAL);
+        _trade1.Date.Returns(new DateTime(2025, 1, 1));
+        _trade1.UnmatchedQty.Returns(3000m);
+        _trade2.AcquisitionDisposal.Returns(TradeType.ACQUISITION);
+        _trade2.Date.Returns(new DateTime(2025, 1, 5));
+        _trade2.UnmatchedQty.Returns(1000m);
+        var sorter = new TradePairSorter<ITradeTaxCalculation>(_trade1, _trade2);
+        sorter.SetQuantityAdjustmentFactor(1, 3);
+        sorter.AcquisitionMatchQuantity.ShouldBe(1000m);
+        sorter.DisposalMatchQuantity.ShouldBe(3000m);
+    }
+
+    [Fact]
     public void Constructor_SellBeforeBuy_SortsCorrectly()
     {
         _trade1.AcquisitionDisposal.Returns(TradeType.DISPOSAL);
